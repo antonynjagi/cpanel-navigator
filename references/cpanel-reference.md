@@ -1,4 +1,4 @@
-# cPanel Reference — URL Map & Section Guide
+# cPanel Reference - URL Map & Section Guide
 
 ## URL Structure
 
@@ -6,9 +6,9 @@
 https://<host>:2083/cpsess<TOKEN>/frontend/<theme>/<section>/index.html
 ```
 
-- `<host>` — IP address or hostname (never a domain with a local /etc/hosts override)
-- `<TOKEN>` — numeric session token, changes every login
-- `<theme>` — `jupiter` (cPanel 96+) or `paper_lantern` (older installs)
+- `<host>`: IP address or hostname (never a domain with a local /etc/hosts override)
+- `<TOKEN>`: numeric session token, changes every login
+- `<theme>`: `jupiter` (cPanel 96+) or `paper_lantern` (older installs)
 
 WHM (server admin) uses port `2087` with path `/cgi-bin/webhost/` or direct module paths.
 
@@ -61,7 +61,7 @@ WHM (server admin) uses port `2087` with path `/cgi-bin/webhost/` or direct modu
 | CSF Firewall | `cgi/configserver/csf.cgi` | ConfigServer firewall (if installed) |
 | EasyApache 4 | `cgi/easyapache4/index.cgi` | Global PHP/Apache config |
 | Service Status | `scripts/srvstatus` | Apache, MySQL, FTP status |
-| Restart Services | `scripts/restartsrv_httpd` | Restart Apache |
+| Restart Services | `scripts/restartsrv_httpd` | Restart Apache (confirm with the user first) |
 | WHM API | `json-api/` | Programmatic access |
 
 ---
@@ -119,40 +119,46 @@ To upload files larger than the limit: use File Manager's native upload (bypasse
 For scripted operations, generate an API token in cPanel → API Tokens, then:
 
 ```bash
-curl -u "user:token" "https://<ip>:2083/execute/Fileman/list_files?dir=/public_html/"
+# Keep the token in an environment variable; never paste it into a script or prompt
+curl -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}" \
+  "https://<ip>:2083/execute/Fileman/list_files?dir=/home/${CPANEL_USER}/public_html"
 ```
 
-This uses the UAPI (Unified API) — faster than browser automation for file listing, backup, and database operations when credentials are available.
+API tokens are as powerful as the account password. Give them an expiry date, store them only in environment variables or a secrets manager, and revoke them in cPanel > Manage API Tokens when the task is done.
+
+This uses the UAPI (Unified API): faster than browser automation for file listing, backup, and database operations when credentials are available.
 
 ---
 
 ## Known Quirks
 
-1. **Session tokens expire** after a period of inactivity — re-login if getting 401 or redirect to login
-2. **File Manager UI is slow** for 10+ files — use UAPI `save_file_content` in a loop instead of clicking through the UI
+1. **Session tokens expire** after a period of inactivity: re-login if getting 401 or redirect to login
+2. **File Manager UI is slow** for 10+ files: use UAPI `save_file_content` in a loop instead of clicking through the UI
 3. **Paper Lantern was deprecated** in cPanel 11.96; older hosts may still use it
-4. **Jupiter theme uses React** — some elements load asynchronously; use `browser-use wait selector` before `state`
-5. **Terminal WebSocket fails in headless Chromium** — the xterm.js terminal connects but keyboard input is silently dropped in headless mode; commands never execute. Use UAPI `save_file_content` / `get_file_content` for all file operations instead. Only use the terminal in `--headed` mode with a visible browser window.
-6. **phpMyAdmin session is separate** — logging into cPanel does not auto-authenticate phpMyAdmin on some hosts
-7. **CSF blocks repeated login failures** — after multiple failed attempts, the dev machine IP may be auto-blocked; whitelist via WHM → CSF → Allow IP
-8. **Username format varies by host** — some cPanel accounts require `username@domain.com` (email format); if plain `username` fails with "login is invalid", try the email format
-9. **`cpsess` token may not appear immediately** — wait 3–4 seconds after `networkidle` before parsing `window.location.href`; the redirect sometimes lags
+4. **Jupiter theme uses React**: some elements load asynchronously; use `browser-use wait selector` before `state`
+5. **Terminal WebSocket fails in headless Chromium**: the xterm.js terminal connects but keyboard input is silently dropped in headless mode; commands never execute. Use UAPI `save_file_content` / `get_file_content` for all file operations instead. Only use the terminal in `--headed` mode with a visible browser window.
+6. **phpMyAdmin session is separate**: logging into cPanel does not auto-authenticate phpMyAdmin on some hosts
+7. **CSF and cPHulk block repeated login failures**: after a few failed attempts the client IP is auto-blocked, sometimes for hours. Stop after one failed login and ask the user. To recover, whitelist the IP in WHM → CSF → Allow IP (root only) or ask the host
+8. **Username format varies by host**: some cPanel accounts require `username@domain.com` (email format); if plain `username` fails with "login is invalid", ask the user which format their host uses before one more try
+9. **`cpsess` token may not appear immediately**: wait 3–4 seconds after `networkidle` before parsing `window.location.href`; the redirect sometimes lags
+10. **Config files hold secrets**: `wp-config.php`, `.env` and `config.php` contain database passwords and keys. Mask them when you report what a file says
+11. **Private-network servers** (192.168.x.x, 10.x.x.x, 172.16-31.x.x) are reachable only from a browser on the same network, not from a cloud-hosted agent
 
 ## UAPI via Session Token
 
-The most reliable approach for file operations in headless mode. After browser login, the session cookie is active — call UAPI endpoints directly with `fetch()` inside `page.evaluate()`, no separate API token required.
+The most reliable approach for file operations in headless mode. After browser login, the session cookie is active: call UAPI endpoints directly with `fetch()` inside `page.evaluate()`, no separate API token required.
 
 ```
 POST /<cpsessTOKEN>/execute/Fileman/get_file_content
      dir=/home/user/public_html  file=config.php
 
 POST /<cpsessTOKEN>/execute/Fileman/save_file_content
-     dir=/home/user/public_html  file=config.php  content=<file-contents>
+     dir=/home/user/public_html  file=config.php  content=<file-contents>   # overwrites: confirm with the user first
 
-POST /<cpsessToken>/execute/Fileman/list_files
+POST /<cpsessTOKEN>/execute/Fileman/list_files
      dir=/home/user/public_html
 
-POST /<cpsessToken>/execute/Fileman/create_directory
+POST /<cpsessTOKEN>/execute/Fileman/create_directory
      path=/home/user/public_html/newdir
 ```
 

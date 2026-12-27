@@ -15,7 +15,7 @@ Most developers hate clicking through cPanel. This skill teaches AI agents to do
 | Task | Example prompt |
 |------|----------------|
 | Upload a file | `"Upload bot.php to /public_html/active/myapp/"` |
-| Read a live file | `"Read /public_html/config.php and show me the DB credentials"` |
+| Read a live file | `"Read /public_html/config.php and tell me which database it uses"` |
 | Overwrite a file | `"Replace index.php on the server with the local version"` |
 | Create a database | `"Create MySQL database myapp_db in cPanel"` |
 | Change PHP version | `"Switch the site to PHP 8.2 in MultiPHP Manager"` |
@@ -53,7 +53,7 @@ Most developers hate clicking through cPanel. This skill teaches AI agents to do
 unzip cpanel-navigator.zip -d ~/.claude/skills/
 
 # From GitHub
-git clone https://github.com/<your-handle>/cpanel-navigator ~/.claude/skills/cpanel-navigator
+git clone https://github.com/antonynjagi/cpanel-navigator ~/.claude/skills/cpanel-navigator
 ```
 
 ### 2. Verify browser-use
@@ -131,6 +131,14 @@ Full quirks list: [`references/cpanel-reference.md`](references/cpanel-reference
 ## Security
 
 Never hardcode credentials in prompts you share publicly. Pass them at runtime or via environment variables. This skill contains no credentials.
+
+The skill also tells the agent to:
+
+- never hardcode or paste passwords or API tokens (you type them, or they come from environment variables)
+- stop after one failed login, because CSF and cPHulk lock out the IP after repeated failures
+- ask you before deleting or overwriting files, dropping databases, changing DNS or firewall rules, restarting services or restoring backups
+- mask secrets it reads from config files such as `wp-config.php` or `.env`
+- leave self-signed certificate decisions to you
 
 ---
 
